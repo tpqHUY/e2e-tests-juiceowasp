@@ -492,17 +492,20 @@ chưa đúng cho tới khi làm xong mục này.
       phải số trên máy local** — runner yếu hơn/khác hẳn máy local, threshold
       local sẽ làm CI đỏ liên tục. Chạy `workflow_dispatch` vài lần lấy
       baseline của runner trước, rồi mới đặt threshold.
+      → Đã chạy smoke một lần thành công (xem run #1 bên dưới); chưa đủ mẫu để
+      chốt threshold. Cần chạy thêm vài lần, tốt nhất tier `baseline` nếu smoke
+      chưa đo đủ latency.
       _(Đây là lý do [TEST-DESIGN.md §7](TEST-DESIGN.md#7-việc-không-làm-và-lý-do)
       ban đầu ghi "không gate CI ngay từ đầu" — vẫn đúng: thu baseline runner
       trước, gate sau.)_
 
-> **Trạng thái 4.1-4.5:** file đã viết (browse-products + auth-flow, tier
-> chọn qua `workflow_dispatch`, cron thứ Hai 20:00 UTC lệch nightly 2 giờ,
-> artifact giữ 14 ngày) nhưng **chưa chạy lần nào**. Đã push lên `origin/main` (2026-12-14, commit
-> `94ba483`), nhưng push không tự kích hoạt — cron chỉ chạy thứ Hai, còn
-> `gh` CLI chưa cài nên phải bấm tay **Run workflow** (tier `smoke`) ở
-> `Actions → performance` trên GitHub rồi lấy link run. purchase-journey cố ý không đưa vào CI: `setup()` tạo user
-> theo VU và checkout trừ tồn kho thật, hợp chạy tay sau `app:reset` hơn.
+> **Trạng thái 4.1-4.5:** workflow chạy thành công ít nhất một lần. Run #1:
+> [performance — workflow_dispatch, smoke, success](https://github.com/tpqHUY/e2e-tests-juiceowasp/actions/runs/49288524692),
+> commit `2892511`, 2026-12-14. `k6` browse-products + auth-flow đều pass; artifact
+> `k6-results-smoke` đã upload. Cần thêm vài lần chạy (ưu tiên `baseline`) để
+> thu số latency runner; vì vậy mục 4.6 vẫn mở. `purchase-journey` cố ý không đưa
+> vào CI: `setup()` tạo user theo VU và checkout trừ tồn kho thật, hợp chạy tay
+> sau `app:reset` hơn.
 
 Tiêu chí xong §4: workflow chạy được qua `workflow_dispatch`, đỏ khi threshold
 bị vi phạm, xanh khi đạt, và có `schedule` cron hoạt động. Chứng minh được
@@ -563,7 +566,7 @@ Trước khi đưa bản CV ở [§0](#0-đích-đến--bản-trình-bày-cv) ra
       → browse = đọc sản phẩm (public), auth-flow = register/login/whoami,
       purchase-journey = basket/checkout. Lưu ý: purchase-journey có luồng
       duyệt (70% VU) nên đọc catalog giống browse — endpoint *chính* khác nhau.
-- [ ] "Scheduled performance runs" trỏ được tới 1 link GitHub Actions run thật.
+- [ ] "Scheduled performance runs" trỏ được tới 1 link run **được kích hoạt bởi cron**. Run tay đã thành công: [performance smoke #1](https://github.com/tpqHUY/e2e-tests-juiceowasp/actions/runs/49288524692), nhưng chưa chứng minh lịch cron hoạt động.
 - [ ] Trả lời được 3 câu hay bị hỏi nhất: 1. Tại sao p95 là con số đó, nghẽn ở đâu, biết bằng cách nào? 2. Fail rate đến từ lỗi gì? 3. Vì sao chọn mốc VU đó, không phải mốc khác?
 
 ---
