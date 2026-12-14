@@ -132,8 +132,7 @@ perf/k6/
 ├── scenarios/
 │   ├── browse-products.js      # luồng đọc: list + search + detail (không auth) (đã có ✅)
 │   ├── auth-flow.js            # luồng đăng ký + login + đọc có token (đã có ✅)
-│   ├── basket-flow.js          # luồng login → thêm giỏ hàng → xem giỏ
-│   └── purchase-journey.js     # luồng đầy đủ: login → search → basket → checkout
+│   └── purchase-journey.js     # 70% duyệt + 30% mua chạy song song, setup() cấp user/VU (đã có ✅)
 └── results/                    # (gitignore) JSON output lưu lại mỗi lần chạy để so sánh
 ```
 
@@ -163,12 +162,26 @@ Thứ tự này bám theo mức độ phức tạp kỹ thuật tăng dần, kh�
       buộc vì cặp VU+ITER lặp lại giữa các lần chạy) → login lấy token → đọc
       basket + whoami bằng token → đo thêm đường login thất bại để loại trừ
       lỗ hổng DoS qua mật khẩu sai. Threshold riêng theo tag cho từng bước.
-- [ ] **6.4** `scenarios/basket-flow.js`: login → thêm sản phẩm vào giỏ →
-      xem giỏ hàng, threshold riêng cho nhóm "có auth".
-- [ ] **6.5** `scenarios/purchase-journey.js`: nối các bước ở 6.2-6.4 thành
-      1 luồng hoàn chỉnh bằng `options.scenarios` (Giai đoạn 3 PLAN.md),
-      với tỉ lệ hành vi khác nhau nếu muốn nâng cao (VD 70% chỉ browse, 30%
-      đi hết luồng mua hàng).
+- [x] **6.4 + 6.5** → gộp thành
+      [scenarios/purchase-journey.js](scenarios/purchase-journey.js).
+      Ban đầu định tách `basket-flow.js` (6.4) rồi mới nối lại (6.5), nhưng
+      tách ra sẽ có 2 file đo cùng mấy bước giỏ hàng — hai nguồn số liệu cho
+      cùng một thứ, và khi lệch nhau thì không biết tin file nào.
+
+      File này chạy **2 luồng song song** bằng `options.scenarios`: 70% VU chỉ
+      duyệt, 30% VU đi hết luồng mua (chọn hàng → thêm giỏ → xem giỏ →
+      checkout). `tags: { flow }` ở cấp scenario cho phép đặt ngưỡng
+      `http_req_duration{flow:buy}` — đo được việc luồng đọc có làm chậm luồng
+      ghi hay không, thứ mà test từng luồng riêng lẻ không thấy.
+
+      `setup()` cấp 1 user riêng cho mỗi VU (kèm địa chỉ + thẻ): luồng GHI
+      không dùng chung tài khoản được vì mọi VU sẽ share 1 basket id.
+
+      Phát hiện khi làm: tồn kho không nằm trong `/api/Products` mà ở
+      `/api/Quantitys`, 11/46 sản phẩm `quantity: 0` ngay từ seed, và checkout
+      trừ tồn kho thật → `setup()` phải lọc pool mua được. Chi tiết ở
+      [PLAN.md §2.4](PLAN.md#24-scenario-c--purchase-journey-hỗn-hợp-nhiều-scenario-song-song-).
+
 - [ ] **6.6** Thêm npm script (`perf:baseline`, `perf:load`, `perf:stress`)
       trong `package.json`, xuất kết quả JSON vào `perf/k6/results/` (đã
       gitignore) để so sánh giữa các lần chạy (Giai đoạn 5 PLAN.md).

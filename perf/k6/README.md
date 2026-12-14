@@ -181,7 +181,7 @@ server khác nhau hẳn giữa 3 nhóm. Gọi lặp lại cùng 1 query sẽ cho
 tạo do cache.
 
 > `TIER=stress` dùng ngưỡng latency nới hơn (3s thay vì 200ms) — mục đích của
-> bài stress là *tìm* điểm vỡ, nên chậm là kết quả mong đợi, không phải thất
+> bài stress là _tìm_ điểm vỡ, nên chậm là kết quả mong đợi, không phải thất
 > bại. Nhưng các `check()` về tính đúng đắn dữ liệu vẫn phải pass 100% ở mọi
 > mốc tải: app quá tải được phép chậm, không được phép trả sai dữ liệu.
 
@@ -204,7 +204,7 @@ vẫn "chạy" bình thường nhưng đo sai hoàn toàn đường code.
 Bước 4 đo riêng đường **login thất bại** (`step_login_fail_ms`). Không chỉ để
 cho đủ: nếu đường lỗi chậm hơn hẳn đường thành công thì đó là lỗ hổng từ chối
 dịch vụ (gửi mật khẩu sai liên tục để ngốn CPU). Số đo thực tế cho thấy đường
-lỗi *nhanh hơn*, nên Juice Shop không có vấn đề này.
+lỗi _nhanh hơn_, nên Juice Shop không có vấn đề này.
 
 > **⚠️ Dữ liệu rác:** mỗi iteration tạo 1 user mới trong DB. Chạy mốc stress
 > (100 VU) sẽ để lại hàng trăm user. Reset bằng `npm run app:reset`.
@@ -220,6 +220,57 @@ lỗi *nhanh hơn*, nên Juice Shop không có vấn đề này.
 >    lại giữa các lần chạy, nên chạy lần 2 mà chưa reset DB sẽ toàn 400
 >    duplicate email.
 
+### `purchase-journey.js` — luồng mua hàng, chạy song song với luồng duyệt
+
+Khác 2 file trên (mỗi file 1 luồng), file này chạy **đồng thời 2 loại người
+dùng** bằng `options.scenarios`:
+
+- **70% VU** chỉ duyệt (đọc) — `browseFlow`
+- **30% VU** đi hết luồng mua — `buyFlow`: chọn hàng → thêm giỏ → xem lại giỏ →
+  thanh toán
+
+```powershell
+k6 run perf/k6/scenarios/purchase-journey.js                 # baseline (5 VU)
+k6 run -e TIER=smoke perf/k6/scenarios/purchase-journey.js   # kiểm tra script chạy đúng
+k6 run -e TIER=load perf/k6/scenarios/purchase-journey.js    # 25 VU — mốc báo cáo
+```
+
+Vì sao phải trộn tỉ lệ thay vì test riêng từng luồng: bài test toàn đọc cho số
+quá lạc quan. Đọc thì cache được, chạy song song vô hại; còn GHI (thêm giỏ, tạo
+đơn) phải khoá row trong DB. Traffic thật luôn hỗn hợp.
+
+Nhờ `tags: { flow }` ở cấp scenario, trong summary có thêm dòng lọc theo luồng —
+cái này mới trả lời được câu "người đang mua có bị luồng duyệt làm chậm không?":
+
+```
+{ flow:buy } ..........  p(95)=103.41ms   ← luồng mua
+http_req_duration .....  p(95)=84.88ms    ← gộp cả hai
+step_add_to_basket_ms .  p(95)=66.67ms
+step_checkout_ms ......  p(95)=143.25ms   ← bước đắt nhất cả bộ test
+```
+
+Checkout đắt nhất là hợp lý: một request của nó phải đọc giỏ, tính tiền, tạo
+đơn, rồi xoá giỏ.
+
+`setup()` chạy 1 lần trước khi tính tải, tạo **1 user riêng cho mỗi VU** kèm địa
+chỉ + thẻ. Không dùng chung 1 tài khoản được: mọi VU sẽ share đúng 1 basket id
+và checkout của VU này xoá sạch giỏ VU khác vừa thêm (thử rồi: check "có hàng
+trong giỏ" tụt còn 58%).
+
+> **⚠️ Bẫy tồn kho — nguyên nhân thật của lỗi 400 lúc đầu:** tồn kho **không
+> nằm trong** payload `/api/Products`, phải gọi riêng `/api/Quantitys`. DB mới
+> reset đã có **11/46 sản phẩm `quantity: 0`**, và checkout **trừ tồn kho thật**
+> (mua 3 lần thì 3 → 0). Nên `setup()` lọc pool `quantity >= 50 &&
+limitPerUser === null`. Không lọc thì chạy lâu sẽ tự cạn hàng, fail rate tăng
+> dần mà chẳng liên quan gì tới hiệu năng.
+
+> **⚠️ Dữ liệu rác:** mỗi VU 1 user + 1 địa chỉ + 1 thẻ, mỗi iteration mua 1
+> đơn. Chạy `npm run app:reset` **trước mỗi lần đo**, không thì tồn kho cạn dần
+> làm số liệu lệch.
+
+Cuối file script có ghi chú so sánh `constant-vus` / `ramping-vus` /
+`constant-arrival-rate` — câu hay bị hỏi khi thấy k6 trong CV.
+
 ## 8. Các bước tiếp theo khi đã quen
 
 Một vài hướng để mở rộng khi đã hiểu 2 kịch bản trên (không làm ngay, chỉ để
@@ -227,9 +278,9 @@ tham khảo khi sẵn sàng):
 
 - Thêm kịch bản đăng nhập (`POST /rest/user/login`) và dùng token cho các
   request cần xác thực.
-- Tách nhiều "scenario" trong cùng 1 file (`options.scenarios`) để mô phỏng
-  nhiều luồng người dùng khác nhau chạy song song.
 - Xuất kết quả ra JSON/InfluxDB/Grafana để trực quan hoá thay vì chỉ đọc
   summary trên terminal (`k6 run --out json=result.json ...`).
-- Viết `setup()`/`teardown()` để chuẩn bị dữ liệu trước khi test và dọn dẹp
-  sau khi test xong.
+- Viết `teardown()` để dọn dữ liệu test sau khi chạy (hiện vẫn dùng
+  `npm run app:reset` thủ công).
+- Đổi `purchase-journey.js` sang `constant-arrival-rate` khi có con số
+  throughput mục tiêu từ nghiệp vụ, thay vì nghĩ theo số VU.

@@ -24,7 +24,14 @@
 import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
-import { BASE_URL, ENDPOINTS, VUS, THINK_TIME, jsonParams } from '../lib/config.js';
+import {
+  BASE_URL,
+  ENDPOINTS,
+  VUS,
+  THINK_TIME,
+  jsonParams,
+  loadStages,
+} from '../lib/config.js';
 
 // ---------------------------------------------------------------------------
 // 1. Custom metric — tách thời gian theo từng bước
@@ -59,13 +66,7 @@ const LATENCY_P95_MS = TIER === 'stress' ? 3000 : 500;
 const MAX_FAIL_RATE = TIER === 'stress' ? 0.2 : 0.01;
 
 export const options = {
-  stages: isSmoke
-    ? [{ duration: '5s', target: TARGET_VUS }]
-    : [
-        { duration: '15s', target: TARGET_VUS },
-        { duration: '45s', target: TARGET_VUS },
-        { duration: '10s', target: 0 },
-      ],
+  stages: loadStages(TARGET_VUS, isSmoke),
 
   thresholds: {
     http_req_failed: [`rate<${MAX_FAIL_RATE}`],

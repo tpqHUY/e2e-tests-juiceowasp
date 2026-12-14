@@ -45,6 +45,36 @@ export const VUS = {
 // chủ động KHÔNG dùng giá trị này (mục tiêu là ép tải, không mô phỏng user).
 export const THINK_TIME = 1;
 
+/**
+ * Hình dáng tải dùng chung cho mọi scenario (việc 3.1 trong PLAN.md).
+ *
+ * - smoke: 5s, chỉ kiểm tra script chạy.
+ * - mặc định: ramp 15s → giữ 45s → xuống 10s (~70s). Ramp-up có chủ đích, không
+ *   nhảy thẳng lên đỉnh: app Node.js cần vài giây "khởi động nóng" (JIT, pool
+ *   kết nối DB), đo ngay lúc lạnh sẽ ra số tệ hơn thực tế.
+ * - `-e SUSTAINED=1`: ramp 1m → giữ 8m → xuống 1m = đúng 10 phút, cho dòng CV
+ *   "10-minute load test". Giữ tải 8 phút là phần dữ liệu đáng tin nhất.
+ *
+ * Gom về 1 chỗ để 3 scenario không lệch nhau về cách định nghĩa "10 phút".
+ */
+export function loadStages(target, isSmoke) {
+  if (isSmoke) {
+    return [{ duration: '5s', target }];
+  }
+  if (__ENV.SUSTAINED === '1') {
+    return [
+      { duration: '1m', target },
+      { duration: '8m', target },
+      { duration: '1m', target: 0 },
+    ];
+  }
+  return [
+    { duration: '15s', target },
+    { duration: '45s', target },
+    { duration: '10s', target: 0 },
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // 3. Endpoint
 // ---------------------------------------------------------------------------
@@ -65,7 +95,35 @@ export const ENDPOINTS = {
   whoami: '/rest/user/whoami',
   basket: (id) => `/rest/basket/${id}`,
   basketItems: '/api/BasketItems',
+  // Checkout — chú ý cách Sequelize của Juice Shop đặt tên số nhiều rất lạ:
+  // `/api/Addresss` (ba chữ s), `/api/Deliverys` (không phải Deliveries).
+  // Đã xác nhận bằng probe, không phải lỗi gõ. Khớp với src/data/constants.ts.
+  addresses: '/api/Addresss',
+  cards: '/api/Cards',
+  deliveries: '/api/Deliverys',
+  checkout: (bid) => `/rest/basket/${bid}/checkout`,
+  orderHistory: '/rest/order-history',
+  // Tồn kho. KHÔNG nằm trong payload của /api/Products — phải gọi riêng
+  // endpoint này mới biết sản phẩm nào còn bán được (xem GHI CHÚ ở cuối
+  // scenarios/purchase-journey.js).
+  quantities: '/api/Quantitys',
 };
+
+// ---------------------------------------------------------------------------
+// 3b. Hằng số nghiệp vụ của Juice Shop (đã xác nhận bằng probe)
+// ---------------------------------------------------------------------------
+
+// Model Card của Juice Shop có validator `min` chặn mọi expYear dưới ~2080
+// (probe: 2027 → 400, 2080 → 201). Giống hằng số MIN_CARD_EXP_YEAR trong
+// src/data/constants.ts — khai lại ở đây vì k6 không đọc được TypeScript.
+export const MIN_CARD_EXP_YEAR = 2080;
+
+// Phương thức giao hàng id 3 = "Standard Delivery", giá 0 — được seed sẵn mỗi
+// lần container khởi động (probe GET /api/Deliverys trả id 1/2/3).
+export const STANDARD_DELIVERY_ID = 3;
+
+// Câu hỏi bảo mật id 1 cũng được seed sẵn, dùng khi đăng ký user test.
+export const SECURITY_QUESTION_ID = 1;
 
 // ---------------------------------------------------------------------------
 // 4. Tài khoản dùng để test luồng cần đăng nhập

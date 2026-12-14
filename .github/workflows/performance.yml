@@ -1,0 +1,77 @@
+name: performance
+
+# k6 performance smoke against a fresh Juice Shop container. Gate = k6 thresholds:
+# k6 exits non-zero when any threshold is violated, so this job goes red on a
+# latency / failure-rate regression (no `|| true` anywhere on purpose).
+#
+# Runs weekly (not per push: load tests are slow and need a quiet environment) and
+# on demand. 20:00 UTC is offset from nightly-regression (18:00 UTC) so the two
+# never compete for runners.
+#
+# ponytail: thresholds are the local-machine ones in perf/k6/scenarios/*.js.
+# GitHub runners differ from the dev machine — run workflow_dispatch a few times,
+# read the runner baseline from the artifacts, then tune thresholds (PLAN.md 4.6).
+on:
+  schedule:
+    - cron: '0 20 * * 1' # Mondays 20:00 UTC
+  workflow_dispatch:
+    inputs:
+      tier:
+        description: 'Load tier (smoke | baseline | load)'
+        default: baseline
+        type: choice
+        options: [smoke, baseline, load]
+
+permissions:
+  contents: read
+
+jobs:
+  k6:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TIER: ${{ inputs.tier || 'baseline' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Start Juice Shop
+        run: docker compose up -d
+
+      - name: Wait for Juice Shop to be ready
+        run: npm run app:wait
+
+      - name: Prepare results directory
+        run: mkdir -p perf/k6/results
+
+      # Steps run in order; a failed threshold stops the job (default behaviour),
+      # but the artifact upload below is `if: always()` so the data survives.
+      - name: k6 browse-products (${{ env.TIER }})
+        run: k6 run -e TIER=$TIER --out json=perf/k6/results/browse-$TIER.json perf/k6/scenarios/browse-products.js
+
+      - name: k6 auth-flow (${{ env.TIER }})
+        run: k6 run -e TIER=$TIER --out json=perf/k6/results/auth-$TIER.json perf/k6/scenarios/auth-flow.js
+
+      - name: Tear down Juice Shop
+        if: always()
+        run: docker compose down
+
+      - name: Upload k6 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-results-${{ env.TIER }}
+          path: perf/k6/results/
+          retention-days: 14

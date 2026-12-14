@@ -23,7 +23,14 @@ import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
-import { BASE_URL, ENDPOINTS, VUS, THINK_TIME, jsonParams } from '../lib/config.js';
+import {
+  BASE_URL,
+  ENDPOINTS,
+  VUS,
+  THINK_TIME,
+  jsonParams,
+  loadStages,
+} from '../lib/config.js';
 
 // ---------------------------------------------------------------------------
 // 1. Dữ liệu test — từ khoá tìm kiếm (việc 2.3)
@@ -100,16 +107,7 @@ const LATENCY_P95_MS = TIER === 'stress' ? 3000 : 200;
 const MAX_FAIL_RATE = TIER === 'stress' ? 0.2 : 0.01;
 
 export const options = {
-  stages: isSmoke
-    ? [{ duration: '5s', target: TARGET_VUS }]
-    : [
-        // Ramp-up có chủ đích, không nhảy thẳng lên đỉnh: app Node.js cần vài
-        // giây "khởi động nóng" (JIT, pool kết nối DB). Đo ngay lúc lạnh sẽ ra
-        // số tệ hơn thực tế vận hành.
-        { duration: '15s', target: TARGET_VUS },
-        { duration: '45s', target: TARGET_VUS }, // giữ tải — phần dữ liệu đáng tin nhất
-        { duration: '10s', target: 0 },
-      ],
+  stages: loadStages(TARGET_VUS, isSmoke),
 
   thresholds: {
     // ---- Ngưỡng chung cho cả scenario ----

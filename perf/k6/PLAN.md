@@ -37,13 +37,13 @@ chỉ trỏ tới mục tương ứng. Khái niệm nền tảng ở [LEARNING.m
 
 ### Trạng thái từng dòng
 
-| Dòng CV                            | Trạng thái        | Thiếu gì                                                                                   |
-| ---------------------------------- | ----------------- | ------------------------------------------------------------------------------------------ |
-| 1. Framework + auth + Zod contract | ✅ **Đã đúng**    | Không thiếu gì — `zod` đã dùng trong API schema, auth flow + e2e đã có                     |
-| 2. 69 test cases / 207 executions  | ⚠️ **Cần xác nhận lại số** | Số test đếm bằng grep hiện ra 68 (37 UI + 31 API). Phải chạy `--list` lấy số thật → xem [§1](#1-chốt-số-liệu-cho-dòng-2--ui--api) |
-| 3. 3 REST API scenarios, 100 VU    | ⚠️ **Nửa đúng**   | Có 3 file nhưng 2 file cùng gọi `/api/Products` → chưa phải 3 luồng khác nhau → [§2](#2-ba-scenario-thật-cho-dòng-3) |
-| 4. 185 req/s, 280ms p95, 0.35% fail, 10 phút | ❌ **Số mock** | Chưa từng chạy sustained 10 phút, chưa export JSON → [§3](#3-số-liệu-thật-cho-dòng-4)      |
-| 5. GitHub Actions + scheduled perf run | ❌ **Chưa có** | `.github/workflows/` chưa có workflow nào chạy k6 → [§4](#4-ci-cho-dòng-5)                 |
+| Dòng CV                                      | Trạng thái                 | Thiếu gì                                                                                                                          |
+| -------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Framework + auth + Zod contract           | ✅ **Đã đúng**             | Không thiếu gì — `zod` đã dùng trong API schema, auth flow + e2e đã có                                                            |
+| 2. 69 test cases / 207 executions            | ✅ **Đã đúng**             | `--list` ra đúng 69 test × 3 browser = 207 → xem [§1](#1-chốt-số-liệu-cho-dòng-2--ui--api) (lưu ý nhỏ về chữ "UI/API")           |
+| 3. 3 REST API scenarios, 100 VU              | ✅ **Đã đúng**             | 3 file `scenarios/` (browse, auth-flow, purchase-journey) khác luồng nghiệp vụ → [§2](#2-ba-scenario-thật-cho-dòng-3)            |
+| 4. 185 req/s, 280ms p95, 0.35% fail, 10 phút | ❌ **Số mock**             | Chưa từng chạy sustained 10 phút, chưa export JSON → [§3](#3-số-liệu-thật-cho-dòng-4)                                             |
+| 5. GitHub Actions + scheduled perf run       | ⚠️ **Đã viết, chưa chạy**  | Có `performance.yml` nhưng chưa có link Actions run thật, threshold chưa chỉnh theo runner → [§4](#4-ci-cho-dòng-5)               |
 
 ### Nguyên tắc xuyên suốt (quan trọng hơn cả checklist)
 
@@ -89,19 +89,31 @@ chỉ trỏ tới mục tương ứng. Khái niệm nền tảng ở [LEARNING.m
 
 Dòng này **không phụ thuộc k6**, làm được ngay, nhưng phải chốt đúng số.
 
-- [ ] **1.1** `npm ci` (hiện `node_modules/` chưa cài nên không chạy được
+- [x] **1.1** `npm ci` (hiện `node_modules/` chưa cài nên không chạy được
       `--list`)
-- [ ] **1.2** Đếm số test case thật:
+- [x] **1.2** Đếm số test case thật:
       `npx playwright test tests/ui tests/api --list --project=chromium`
       → dòng cuối in ra tổng số test. Đây là **số test case** (69?).
-- [ ] **1.3** Đếm số lần thực thi: `npx playwright test --list` (không giới
+- [x] **1.3** Đếm số lần thực thi: `npx playwright test --list` (không giới
       hạn project) → tổng số test × số project áp dụng. Đây là **số
       executions** (207?).
-- [ ] **1.4** Nếu số lệch so với 69/207 → sửa CV theo số thật, **không** thêm
+- [x] **1.4** Nếu số lệch so với 69/207 → sửa CV theo số thật, **không** thêm
       test chỉ để khớp số đã viết.
 
 Tiêu chí xong: 2 con số trong dòng 2 lấy trực tiếp từ output `--list`, có thể
 chạy lại để chứng minh bất cứ lúc nào.
+
+**Kết quả đo (2026-12-12):** `npx playwright test --list` → **Total: 207 tests
+in 18 files**; mỗi project (chromium/firefox/webkit) có đúng 69 test (đếm
+duy nhất sau khi bỏ tiền tố project) → **69 × 3 = 207**. Khớp CV, không cần
+sửa số.
+
+Lưu ý chữ "69 **UI/API** test cases": 69 gồm cả 5 nhóm khác ngoài UI/API —
+tách theo thư mục: api 25, ui 30, security 7, performance 2, visual 2, còn
+lại là a11y + e2e. Nếu bị hỏi chặt chữ thì nói "69 test cases (UI, API,
+security, a11y, visual)", hoặc sửa CV thành "69 automated test cases".
+`--list --project=chromium tests/ui tests/api` chỉ ra 55 — đó là UI+API
+thuần, đừng nhầm với 69.
 
 > Ghi chú: "isolated parallel execution" đã đúng (`fullyParallel: true`,
 > `workers` tách riêng CI/local trong [playwright.config.ts](../../playwright.config.ts)),
@@ -190,11 +202,11 @@ luồng ở [§2](TEST-DESIGN.md#2-chọn-luồng-nghiệp-vụ-cần-test-bư�
 mốc tham khảo để biết script hoạt động, **không phải** số chính thức cho CV;
 số chính thức sẽ đo ở §3 theo đúng quy trình ≥3 lần):
 
-| Tier         | VU  | req/s | p95 tổng | fail | Ghi chú                       |
-| ------------ | --- | ----- | -------- | ---- | ----------------------------- |
-| baseline     | 5   | ~5.5  | 29-54ms  | 0%   | **dao động gần 2× giữa 2 lần chạy** |
-| load         | 25  | 26.4  | 71.9ms   | 0%   | threshold 200ms vẫn đạt       |
-| stress       | 100 | 40-54 | 1.5-2.7s | 0%   | latency tăng ~35×, chưa lỗi   |
+| Tier     | VU  | req/s | p95 tổng | fail | Ghi chú                             |
+| -------- | --- | ----- | -------- | ---- | ----------------------------------- |
+| baseline | 5   | ~5.5  | 29-54ms  | 0%   | **dao động gần 2× giữa 2 lần chạy** |
+| load     | 25  | 26.4  | 71.9ms   | 0%   | threshold 200ms vẫn đạt             |
+| stress   | 100 | 40-54 | 1.5-2.7s | 0%   | latency tăng ~35×, chưa lỗi         |
 
 Hai điểm rút ra:
 
@@ -202,8 +214,8 @@ Hai điểm rút ra:
    baseline) — bằng chứng cụ thể cho nguyên tắc "chạy ≥3 lần mới lấy số" ở
    [§0](#nguyên-tắc-xuyên-suốt-quan-trọng-hơn-cả-checklist). Lấy số từ 1 lần
    chạy là lấy một mẫu ngẫu nhiên.
-2. **Ở 100 VU: latency tăng ~35× nhưng fail vẫn 0%** — đúng dấu hiệu *bão hoà*
-   (saturation), chưa phải *vỡ* (failure): hệ thống còn xử lý được mọi request,
+2. **Ở 100 VU: latency tăng ~35× nhưng fail vẫn 0%** — đúng dấu hiệu _bão hoà_
+   (saturation), chưa phải _vỡ_ (failure): hệ thống còn xử lý được mọi request,
    chỉ là xếp hàng chờ CPU. Khớp với kết luận CPU-bound đã có ở
    [LEARNING.md Case 5](LEARNING.md#case-5-liên-hệ-trực-tiếp--juice-shop-local-bão-hoà-cpu-đơn-luồng).
 
@@ -213,8 +225,7 @@ Kỹ năng chính: login giữ token rồi dùng cho request sau (correlation).
 
 - [x] **2.4** [scenarios/auth-flow.js](scenarios/auth-flow.js): 4 bước —
       đăng ký (`POST /api/Users`) → đăng nhập (`POST /rest/user/login`, lấy
-      `authentication.token`) → đọc dữ liệu cần token (`GET /rest/basket/:id`
-      + `GET /rest/user/whoami`) → đăng nhập sai mật khẩu (đo đường lỗi).
+      `authentication.token`) → đọc dữ liệu cần token (`GET /rest/basket/:id` + `GET /rest/user/whoami`) → đăng nhập sai mật khẩu (đo đường lỗi).
 - [x] **2.5** Check status **trước khi** dùng token, dừng iteration nếu fail —
       cùng pattern đã dùng với CAPTCHA ở `search-and-feedback.js`. Có 2 chốt:
       sau register và sau login.
@@ -228,7 +239,7 @@ Kỹ năng chính: login giữ token rồi dùng cho request sau (correlation).
 
 - [x] **2.7b** Đo riêng **đường login thất bại** (`step_login_fail_ms`). Hai
       lý do: (1) sai mật khẩu là traffic thật, không phải ca hiếm; (2) nếu
-      đường lỗi *chậm hơn hẳn* đường thành công thì đó là lỗ hổng từ chối dịch
+      đường lỗi _chậm hơn hẳn_ đường thành công thì đó là lỗ hổng từ chối dịch
       vụ — kẻ tấn công gửi mật khẩu sai liên tục để ngốn CPU.
 
       Kết quả đo: **đường lỗi nhanh hơn** (load 25 VU: fail p95 51ms vs
@@ -242,9 +253,9 @@ Kỹ năng chính: login giữ token rồi dùng cho request sau (correlation).
 
 | Endpoint                | Latency  | Có auth? |
 | ----------------------- | -------- | -------- |
-| `POST /rest/user/login` | ~13-17ms | ✅        |
-| `GET /api/Products`     | ~19-36ms | ❌        |
-| `GET /rest/user/whoami` | ~7-11ms  | ✅        |
+| `POST /rest/user/login` | ~13-17ms | ✅       |
+| `GET /api/Products`     | ~19-36ms | ❌       |
+| `GET /rest/user/whoami` | ~7-11ms  | ✅       |
 
 Juice Shop băm mật khẩu bằng **MD5 không salt**, không phải bcrypt — xác nhận
 bằng cách giải payload JWT lấy chuỗi hash rồi so với `md5sum` của mật khẩu,
@@ -276,24 +287,86 @@ nhất ghi vào DB.
 > **Dữ liệu rác:** mỗi iteration tạo 1 user mới. Chạy mốc stress (100 VU) để
 > lại hàng trăm user trong DB. Reset bằng `npm run app:reset`.
 
-### 2.4 Scenario C — Purchase journey (hỗn hợp, nhiều scenario song song)
+### 2.4 Scenario C — Purchase journey (hỗn hợp, nhiều scenario song song) ✅
 
-- [ ] **2.8** `scenarios/purchase-journey.js`: login → search → thêm giỏ hàng
-      (`POST /api/BasketItems`) → checkout. Endpoint/payload cụ thể lấy từ
-      [tests/api/basket.api.spec.ts](../../tests/api/basket.api.spec.ts) và
-      [tests/e2e/purchase-journey.spec.ts](../../tests/e2e/purchase-journey.spec.ts)
-      — đã có sẵn trong repo, không cần đoán.
-- [ ] **2.9** Dùng `options.scenarios` chạy **2 luồng song song**: ~70% VU chỉ
-      browse (đọc), ~30% VU đi hết luồng mua hàng — mô phỏng tỉ lệ hành vi
-      thật, tránh lỗi "test toàn đọc nên đánh giá quá lạc quan"
+Kỹ năng chính: nhiều luồng người dùng chạy song song + chuẩn bị dữ liệu bằng
+`setup()`.
+
+- [x] **2.8** [scenarios/purchase-journey.js](scenarios/purchase-journey.js):
+      chọn sản phẩm → thêm giỏ hàng (`POST /api/BasketItems`) → xem lại giỏ →
+      checkout (`POST /rest/basket/:bid/checkout`). Toàn bộ endpoint/payload đã
+      verify bằng curl trước khi viết script, không đoán: register 201 → login
+      200 → BasketItems 200 → Addresss 201 → Cards 201 → checkout 200 trả
+      `orderConfirmation`.
+- [x] **2.9** `options.scenarios` chạy **2 luồng song song**: 70% VU chỉ browse
+      (`browseFlow`), 30% VU đi hết luồng mua (`buyFlow`), cùng hình dáng stage
+      để không trộn hai mức tải. Mỗi scenario gắn `tags: { flow }`, nhờ đó đặt
+      được ngưỡng `http_req_duration{flow:buy}` — trả lời câu "người đang mua
+      có bị luồng duyệt làm chậm không?", thứ chỉ tải hỗn hợp mới đo được
       ([LEARNING.md Case 1](LEARNING.md#case-1--test-pass-nhưng-production-vẫn-sập-thiếu-tính-đại-diện-của-kịch-bản)).
-- [ ] **2.10** Dùng `setup()` tạo/lấy token user test 1 lần trước khi test
-      chạy, truyền vào `default function()` — thay vì mỗi VU tự login (login
-      lặp lại làm nhiễu số liệu của chính luồng đang đo).
-- [ ] **2.11** Hiểu và giải thích được khác biệt `constant-vus` /
-      `ramping-vus` / `constant-arrival-rate` — tại sao arrival-rate mô phỏng
-      tải thật chuẩn hơn (throughput không phụ thuộc response time). Câu này
-      hay bị hỏi trong interview khi thấy k6 trong CV.
+- [x] **2.10** `setup()` chuẩn bị 1 user riêng cho **mỗi VU** (kèm địa chỉ +
+      thẻ), chạy 1 lần trước khi tính tải. Hai lý do bắt buộc: 1. Mỗi VU tự login mỗi iteration sẽ trộn chi phí đăng nhập vào p95 của
+      luồng mua — người mua thật đăng nhập 1 lần rồi mua nhiều lần. 2. **Không thể dùng chung 1 tài khoản** cho luồng GHI: mọi VU share đúng
+      1 basket id, checkout của VU này xoá sạch giỏ VU khác vừa thêm.
+      Đã verify: cố ý cho mọi VU dùng `users[0]` → check "có hàng trong giỏ"
+      chỉ **58%** (68/116). Luồng chỉ đọc thì dùng chung được, luồng ghi
+      thì không.
+- [x] **2.11** Khác biệt 3 executor — đã ghi đầy đủ ở cuối file script. Tóm
+      lại: với `*-vus`, throughput **phụ thuộc** response time (app chậm đi thì
+      test tự nhẹ tay với nó — ngược thực tế); `constant-arrival-rate` giữ đúng
+      N iteration/giây bất kể app chậm, giống người dùng thật không chờ xong
+      request này mới gửi request sau. File này dùng `ramping-vus` để so sánh
+      được với Scenario A/B; đổi sang arrival-rate khi có con số throughput mục
+      tiêu từ nghiệp vụ ("chịu 500 đơn/phút").
+
+#### ⚠️ Giả định sai thứ ba: "lấy id từ /api/Products là mua được"
+
+Script ban đầu chọn sản phẩm ngẫu nhiên từ `/api/Products` — chạy baseline thì
+~5% request thêm giỏ hàng trả **400 "We are out of stock!"**, test đỏ.
+
+Tồn kho **không nằm trong payload** của `/api/Products`; phải gọi riêng
+`/api/Quantitys`. Đo thật trên DB mới reset: **11/46 sản phẩm có
+`quantity: 0`** ngay từ lúc seed, và nhiều sản phẩm khác có `limitPerUser` chặn
+chính VU đó ở iteration sau.
+
+Quan trọng hơn: **checkout trừ tồn kho thật** (probe: mua 3 lần thì
+`quantity` 3 → 0). Tức là chạy tải lâu sẽ tự làm cạn hàng và biến bài test hiệu
+năng thành bài test "hết hàng" — fail rate tăng dần mà không liên quan gì tới
+hiệu năng.
+
+→ `setup()` lọc pool mua được: `quantity >= 50 && limitPerUser === null` (19
+sản phẩm, 1363 units). Đã verify filter là load-bearing: hạ `MIN_STOCK` về 0 và
+bỏ điều kiện `limitPerUser` → test đỏ ngay. Nếu pool rỗng, `setup()` throw kèm
+hướng dẫn chạy `npm run app:reset` — thay vì để test đỏ mơ hồ.
+
+**Bài học:** dữ liệu test cạn dần theo mỗi lần chạy là một dạng lỗi riêng, khác
+hẳn lỗi hiệu năng. Phải nhận ra để không đi tối ưu một thứ không hỏng.
+
+**Số liệu quan sát** (mốc tham khảo, không phải số chính thức cho CV) — mốc
+load 25 VU, chạy 3 lần, `npm run app:reset` trước mỗi lần:
+
+| Lần | req/s | p95 chung | p95 `flow:buy` | AddToBasket p95 | Checkout p95 | fail |
+| --- | ----- | --------- | -------------- | --------------- | ------------ | ---- |
+| 1   | 20.6  | 79.6ms    | 105.3ms        | 94.8ms          | 156.3ms      | 0%   |
+| 2   | 20.6  | 61.3ms    | 78.2ms         | 53.2ms          | 101.0ms      | 0%   |
+| 3   | 20.5  | 84.9ms    | 103.4ms        | 66.7ms          | 143.3ms      | 0%   |
+
+Ba điểm rút ra:
+
+1. **Throughput cực ổn định (20.5-20.6 req/s)** trong khi p95 dao động 61-85ms
+   — khác hẳn Scenario A (p95 lệch gần 2× giữa các lần chạy). Lý do: mỗi
+   iteration ở đây có `sleep` cố định chiếm phần lớn thời gian, nên số
+   iteration/giây bị think time quyết định, không phải bởi tốc độ app.
+2. **Checkout là bước đắt nhất cả bộ test** (p95 101-156ms, ~2-3× các bước
+   khác) — hợp lý: một request của nó phải đọc giỏ, tính tiền, tạo đơn, rồi xoá
+   giỏ. Đây là lý do ngưỡng của nó được nới gấp đôi.
+3. **`flow:buy` chậm hơn p95 chung** (103ms vs 85ms) đúng như mong đợi vì luồng
+   mua có các bước GHI. Khoảng cách này là con số cần theo dõi: nếu nó giãn ra
+   nhiều ở mốc tải cao hơn, nghĩa là luồng đọc đang bỏ đói luồng ghi.
+
+> **Dữ liệu rác:** `setup()` tạo 1 user + 1 địa chỉ + 1 thẻ cho **mỗi VU**, và
+> mỗi iteration mua tạo 1 đơn + trừ tồn kho. Reset bằng `npm run app:reset`
+> trước mỗi lần đo, nếu không tồn kho cạn dần làm số liệu lệch.
 
 Tiêu chí xong §2: 3 file trong `scenarios/` chạy độc lập được qua `k6 run`,
 không trùng endpoint chính, ít nhất 1 file có auth và 1 file có nhiều scenario
@@ -308,23 +381,30 @@ Thay toàn bộ số mock (185 req/s, 280ms p95, 0.35% fail) bằng số đo đ�
 
 ### 3.1 Chuẩn bị chạy được 10 phút
 
-- [ ] **3.1** Thêm 1 stage **sustained load** đủ dài. Hiện `stress-products.js`
+- [x] **3.1** Thêm 1 stage **sustained load** đủ dài. Hiện `stress-products.js`
       chỉ tổng ~90s (peak 30s) → không thể claim "10-minute load test". Cần
       profile dạng: ramp-up 1 phút → **giữ tải 8 phút** → ramp-down 1 phút.
+      → Làm bằng `loadStages()` trong [lib/config.js](lib/config.js), bật bằng
+      `-e SUSTAINED=1`; cả 3 scenario dùng chung (trước đó mỗi file tự lặp
+      lại 1 đoạn stages). Đã verify bằng `k6 inspect`: mặc định 15s/45s/10s,
+      SUSTAINED 1m/8m/1m, purchase-journey áp cho cả 2 luồng song song.
 - [ ] **3.2** Chốt mức tải dùng để báo cáo. CV viết "up to 100 virtual users"
       → mốc stress 100 VU (đã có), nhưng **số đẹp để báo cáo** (throughput,
       p95, fail rate) nên lấy ở mốc **load 25 VU** — tải mà hệ thống còn chạy
       ổn định. Nếu lấy số ở 100 VU trên máy CPU-bound thì p95 sẽ rất tệ.
       → Chạy **cả 2 mốc**, báo cáo cả 2, giải thích vì sao khác nhau.
-- [ ] **3.3** `.gitignore` thêm `perf/k6/results/` (chưa có) — JSON output
+- [x] **3.3** `.gitignore` thêm `perf/k6/results/` (chưa có) — JSON output
       không nên commit.
-- [ ] **3.4** npm script trong [package.json](../../package.json):
+- [x] **3.4** npm script trong [package.json](../../package.json):
       `perf:smoke`, `perf:baseline`, `perf:load`, `perf:stress` — mỗi cái
       `k6 run --out json=perf/k6/results/<tên>-<ngày>.json <file>`. Để chạy
       nhất quán như các lệnh `test:*` khác trong repo.
       _(= việc 6.6 trong TEST-DESIGN.md)_
+      → Đã thêm `perf:smoke|baseline|load|stress` (browse-products) và
+      `perf:sustained` (purchase-journey, load 25 VU, 10 phút). Tên file JSON
+      cố định, **không** kèm ngày — chạy lại sẽ ghi đè; đổi tên tay nếu cần
+      giữ lần chạy cũ.
 
-### 3.2 Chạy và đo
 
 - [ ] **3.5** Chạy **mỗi scenario ≥ 3 lần** ở mốc load, máy không làm việc
       khác. Ghi lại cả 3 lần, không chỉ lần đẹp nhất.
@@ -367,20 +447,20 @@ Hiện `.github/workflows/` có `smoke.yml`, `nightly-regression.yml`,
 `codeql.yml`, `labels.yml` — **không có workflow nào chạy k6**. Dòng 5 của CV
 chưa đúng cho tới khi làm xong mục này.
 
-- [ ] **4.1** Tạo `.github/workflows/performance.yml`. Copy cấu trúc từ
+- [x] **4.1** Tạo `.github/workflows/performance.yml`. Copy cấu trúc từ
       [nightly-regression.yml](../../.github/workflows/nightly-regression.yml)
       (đã có sẵn: `schedule` cron, `workflow_dispatch`, `docker compose up -d`,
       `npm run app:wait`, teardown `if: always()`, upload artifact).
-- [ ] **4.2** Cài k6 trong workflow (`grafana/setup-k6-action`, hoặc apt
+- [x] **4.2** Cài k6 trong workflow (`grafana/setup-k6-action`, hoặc apt
       install theo docs k6).
-- [ ] **4.3** **Perf smoke job** — chạy mỗi lần schedule, tải nhẹ (mốc
+- [x] **4.3** **Perf smoke job** — chạy mỗi lần schedule, tải nhẹ (mốc
       smoke/baseline), **gate pass/fail bằng threshold**: k6 tự exit code ≠ 0
       khi vi phạm `thresholds`, nên chỉ cần không `|| true` là CI tự đỏ. Đây
       đúng nghĩa "threshold-based pass/fail checks" trong CV.
-- [ ] **4.4** `schedule:` cron chạy định kỳ (VD hàng tuần, hoặc hàng ngày
+- [x] **4.4** `schedule:` cron chạy định kỳ (VD hàng tuần, hoặc hàng ngày
       lệch giờ với nightly-regression để không tranh runner). **Không** chạy
       mỗi push — load test tốn thời gian và cần môi trường ổn định.
-- [ ] **4.5** Upload JSON result làm artifact (`actions/upload-artifact`) để
+- [x] **4.5** Upload JSON result làm artifact (`actions/upload-artifact`) để
       so sánh giữa các lần chạy, retention vài ngày.
 - [ ] **4.6** ⚠️ Chốt threshold cho CI **theo số đo trên runner GitHub, không
       phải số trên máy local** — runner yếu hơn/khác hẳn máy local, threshold
@@ -389,6 +469,12 @@ chưa đúng cho tới khi làm xong mục này.
       _(Đây là lý do [TEST-DESIGN.md §7](TEST-DESIGN.md#7-việc-không-làm-và-lý-do)
       ban đầu ghi "không gate CI ngay từ đầu" — vẫn đúng: thu baseline runner
       trước, gate sau.)_
+
+> **Trạng thái 4.1-4.5:** file đã viết (browse-products + auth-flow, tier
+> chọn qua `workflow_dispatch`, cron thứ Hai 20:00 UTC lệch nightly 2 giờ,
+> artifact giữ 14 ngày) nhưng **chưa chạy lần nào** — chưa push nên chưa có
+> link Actions run. purchase-journey cố ý không đưa vào CI: `setup()` tạo user
+> theo VU và checkout trừ tồn kho thật, hợp chạy tay sau `app:reset` hơn.
 
 Tiêu chí xong §4: workflow chạy được qua `workflow_dispatch`, đỏ khi threshold
 bị vi phạm, xanh khi đạt, và có `schedule` cron hoạt động. Chứng minh được
@@ -417,17 +503,17 @@ bằng link Actions run.
 Làm theo thứ tự này vì mỗi bước tạo tiền đề cho bước sau (không có scenario
 thì không có số liệu; không có số liệu thì không chốt được threshold CI).
 
-| Thứ tự | Việc                     | Mục  | Ước lượng  | Chặn việc gì                     |
-| ------ | ------------------------ | ---- | ---------- | -------------------------------- |
-| 1      | Chốt số UI/API           | §1   | ~20 phút   | Dòng 2 CV (độc lập, làm trước cho xong) |
-| 2      | `lib/config.js`          | §2.1 | ~30 phút   | Mọi scenario sau                 |
-| 3      | Scenario browse          | §2.2 | ~1 giờ     | —                                |
-| 4      | Scenario auth            | §2.3 | ~2 giờ     | Scenario purchase (cần token)    |
-| 5      | Scenario purchase        | §2.4 | ~2-3 giờ   | Lần chạy báo cáo                 |
-| 6      | npm scripts + results/   | §3.1 | ~30 phút   | Lần chạy báo cáo                 |
-| 7      | Chạy + đo (≥3 lần/mốc)   | §3.2 | ~2 giờ (phần lớn là chờ) | Phân tích        |
-| 8      | Phân tích + `RESULTS.md` | §3.3 | ~2 giờ     | Threshold CI                     |
-| 9      | Workflow CI              | §4   | ~2 giờ     | —                                |
+| Thứ tự | Việc                     | Mục  | Ước lượng                | Chặn việc gì                            |
+| ------ | ------------------------ | ---- | ------------------------ | --------------------------------------- |
+| 1      | Chốt số UI/API           | §1   | ~20 phút                 | Dòng 2 CV (độc lập, làm trước cho xong) |
+| 2      | `lib/config.js`          | §2.1 | ~30 phút                 | Mọi scenario sau                        |
+| 3      | Scenario browse          | §2.2 | ~1 giờ                   | —                                       |
+| 4      | Scenario auth            | §2.3 | ~2 giờ                   | Scenario purchase (cần token)           |
+| 5      | Scenario purchase        | §2.4 | ~2-3 giờ                 | Lần chạy báo cáo                        |
+| 6      | npm scripts + results/   | §3.1 | ~30 phút                 | Lần chạy báo cáo                        |
+| 7      | Chạy + đo (≥3 lần/mốc)   | §3.2 | ~2 giờ (phần lớn là chờ) | Phân tích                               |
+| 8      | Phân tích + `RESULTS.md` | §3.3 | ~2 giờ                   | Threshold CI                            |
+| 9      | Workflow CI              | §4   | ~2 giờ                   | —                                       |
 
 **Tổng ~3-4 ngày làm tập trung**, hoặc 1-2 tuần nếu làm part-time. Phần lâu
 nhất không phải viết code mà là bước 7-8: chạy nhiều lần rồi hiểu số liệu.
@@ -445,10 +531,7 @@ Trước khi đưa bản CV ở [§0](#0-đích-đến--bản-trình-bày-cv) ra
 - [ ] "3 REST API scenarios" trỏ được tới 3 file khác nhau trong
       `scenarios/`, không trùng endpoint chính.
 - [ ] "Scheduled performance runs" trỏ được tới 1 link GitHub Actions run thật.
-- [ ] Trả lời được 3 câu hay bị hỏi nhất:
-      1. Tại sao p95 là con số đó, nghẽn ở đâu, biết bằng cách nào?
-      2. Fail rate đến từ lỗi gì?
-      3. Vì sao chọn mốc VU đó, không phải mốc khác?
+- [ ] Trả lời được 3 câu hay bị hỏi nhất: 1. Tại sao p95 là con số đó, nghẽn ở đâu, biết bằng cách nào? 2. Fail rate đến từ lỗi gì? 3. Vì sao chọn mốc VU đó, không phải mốc khác?
 
 ---
 
