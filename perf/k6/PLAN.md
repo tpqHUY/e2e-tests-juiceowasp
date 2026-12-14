@@ -498,8 +498,10 @@ chưa đúng cho tới khi làm xong mục này.
 
 > **Trạng thái 4.1-4.5:** file đã viết (browse-products + auth-flow, tier
 > chọn qua `workflow_dispatch`, cron thứ Hai 20:00 UTC lệch nightly 2 giờ,
-> artifact giữ 14 ngày) nhưng **chưa chạy lần nào** — chưa push nên chưa có
-> link Actions run. purchase-journey cố ý không đưa vào CI: `setup()` tạo user
+> artifact giữ 14 ngày) nhưng **chưa chạy lần nào**. Đã push lên `origin/main` (2026-12-14, commit
+> `94ba483`), nhưng push không tự kích hoạt — cron chỉ chạy thứ Hai, còn
+> `gh` CLI chưa cài nên phải bấm tay **Run workflow** (tier `smoke`) ở
+> `Actions → performance` trên GitHub rồi lấy link run. purchase-journey cố ý không đưa vào CI: `setup()` tạo user
 > theo VU và checkout trừ tồn kho thật, hợp chạy tay sau `app:reset` hơn.
 
 Tiêu chí xong §4: workflow chạy được qua `workflow_dispatch`, đỏ khi threshold
@@ -552,10 +554,15 @@ Trước khi đưa bản CV ở [§0](#0-đích-đến--bản-trình-bày-cv) ra
 
 - [ ] Mọi con số đều **trỏ về được 1 lần chạy/output cụ thể** (ghi trong
       `RESULTS.md` hoặc output `--list`), không có số nào là ước lượng.
+      → Số đo đã có ở [RESULTS.md](RESULTS.md). Chưa tick vì dòng CV ở §0 vẫn
+      là bản mẫu (user chốt: chỉ để làm đích viết bullet, không sửa).
 - [ ] Bỏ chữ "**mock** benchmark" trong dòng 4 — nếu còn phải để chữ "mock"
       thì nghĩa là chưa làm xong §3.
-- [ ] "3 REST API scenarios" trỏ được tới 3 file khác nhau trong
+- [x] "3 REST API scenarios" trỏ được tới 3 file khác nhau trong
       `scenarios/`, không trùng endpoint chính.
+      → browse = đọc sản phẩm (public), auth-flow = register/login/whoami,
+      purchase-journey = basket/checkout. Lưu ý: purchase-journey có luồng
+      duyệt (70% VU) nên đọc catalog giống browse — endpoint *chính* khác nhau.
 - [ ] "Scheduled performance runs" trỏ được tới 1 link GitHub Actions run thật.
 - [ ] Trả lời được 3 câu hay bị hỏi nhất: 1. Tại sao p95 là con số đó, nghẽn ở đâu, biết bằng cách nào? 2. Fail rate đến từ lỗi gì? 3. Vì sao chọn mốc VU đó, không phải mốc khác?
 
