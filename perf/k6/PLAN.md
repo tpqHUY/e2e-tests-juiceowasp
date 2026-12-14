@@ -42,7 +42,7 @@ chỉ trỏ tới mục tương ứng. Khái niệm nền tảng ở [LEARNING.m
 | 1. Framework + auth + Zod contract           | ✅ **Đã đúng**             | Không thiếu gì — `zod` đã dùng trong API schema, auth flow + e2e đã có                                                            |
 | 2. 69 test cases / 207 executions            | ✅ **Đã đúng**             | `--list` ra đúng 69 test × 3 browser = 207 → xem [§1](#1-chốt-số-liệu-cho-dòng-2--ui--api) (lưu ý nhỏ về chữ "UI/API")           |
 | 3. 3 REST API scenarios, 100 VU              | ✅ **Đã đúng**             | 3 file `scenarios/` (browse, auth-flow, purchase-journey) khác luồng nghiệp vụ → [§2](#2-ba-scenario-thật-cho-dòng-3)            |
-| 4. 185 req/s, 280ms p95, 0.35% fail, 10 phút | ❌ **Số mock**             | Chưa từng chạy sustained 10 phút, chưa export JSON → [§3](#3-số-liệu-thật-cho-dòng-4)                                             |
+| 4. 185 req/s, 280ms p95, 0.35% fail, 10 phút | ⚠️ **Đã đo, CV chưa sửa**  | Số thật ở [RESULTS.md](RESULTS.md): 20.1 req/s, p95 542ms, 0% fail (10 phút, 25 VU). Dòng CV vẫn ghi số mock → phải viết lại      |
 | 5. GitHub Actions + scheduled perf run       | ⚠️ **Đã viết, chưa chạy**  | Có `performance.yml` nhưng chưa có link Actions run thật, threshold chưa chỉnh theo runner → [§4](#4-ci-cho-dòng-5)               |
 
 ### Nguyên tắc xuyên suốt (quan trọng hơn cả checklist)
@@ -388,11 +388,13 @@ Thay toàn bộ số mock (185 req/s, 280ms p95, 0.35% fail) bằng số đo đ�
       `-e SUSTAINED=1`; cả 3 scenario dùng chung (trước đó mỗi file tự lặp
       lại 1 đoạn stages). Đã verify bằng `k6 inspect`: mặc định 15s/45s/10s,
       SUSTAINED 1m/8m/1m, purchase-journey áp cho cả 2 luồng song song.
-- [ ] **3.2** Chốt mức tải dùng để báo cáo. CV viết "up to 100 virtual users"
+- [x] **3.2** Chốt mức tải dùng để báo cáo. CV viết "up to 100 virtual users"
       → mốc stress 100 VU (đã có), nhưng **số đẹp để báo cáo** (throughput,
       p95, fail rate) nên lấy ở mốc **load 25 VU** — tải mà hệ thống còn chạy
       ổn định. Nếu lấy số ở 100 VU trên máy CPU-bound thì p95 sẽ rất tệ.
       → Chạy **cả 2 mốc**, báo cáo cả 2, giải thích vì sao khác nhau.
+      → Đã chạy 25 VU (load ×3 scenario + sustained 10 phút) và 100 VU
+      (stress ×3, chỉ browse-products). Chưa stress auth-flow/purchase-journey.
 - [x] **3.3** `.gitignore` thêm `perf/k6/results/` (chưa có) — JSON output
       không nên commit.
 - [x] **3.4** npm script trong [package.json](../../package.json):
@@ -406,38 +408,62 @@ Thay toàn bộ số mock (185 req/s, 280ms p95, 0.35% fail) bằng số đo đ�
       giữ lần chạy cũ.
 
 
-- [ ] **3.5** Chạy **mỗi scenario ≥ 3 lần** ở mốc load, máy không làm việc
+- [x] **3.5** Chạy **mỗi scenario ≥ 3 lần** ở mốc load, máy không làm việc
       khác. Ghi lại cả 3 lần, không chỉ lần đẹp nhất.
-- [ ] **3.6** Chạy 1 lần sustained **10 phút** đầy đủ (mốc đã chốt ở 3.2) —
+      → Đủ 3 lần/scenario, ghi hết trong RESULTS.md §2. **Browse lần 2 hỏng**
+      (94% fail, không tái hiện) nên chạy bù 1 lần và ghi rõ. ⚠️ Máy **không**
+      rảnh hẳn (VS Code + tiến trình nền) — p95 dao động 6-7× giữa các lần.
+- [x] **3.6** Chạy 1 lần sustained **10 phút** đầy đủ (mốc đã chốt ở 3.2) —
       đây là lần chạy dùng cho dòng CV.
-- [ ] **3.7** Trong lúc chạy, mở terminal khác: `docker stats juice-shop` —
+      → 2026-12-14 11:10, purchase-journey 25 VU: 12 148 request, 20.1 req/s,
+      p95 542ms, fail 0.00%. k6 exit 99 (2 threshold 500ms vượt ~5-8%).
+- [x] **3.7** Trong lúc chạy, mở terminal khác: `docker stats juice-shop` —
       xác nhận lại nghẽn ở đâu (CPU? RAM?) để giải thích được số liệu.
-- [ ] **3.8** Mở file JSON output, hiểu cấu trúc dữ liệu thô (mỗi dòng 1 data
+      → Lấy mẫu mỗi ~15s (lưu ở `results/*docker*.txt`). 25 VU: CPU trung vị
+      49%, RAM không tăng → chưa bão hoà. 100 VU: CPU 107-133% liên tục.
+- [x] **3.8** Mở file JSON output, hiểu cấu trúc dữ liệu thô (mỗi dòng 1 data
       point) — để biết số trong summary đến từ đâu, không chỉ tin bảng tổng.
+      → Đã tính p50/p95/max theo từng phút từ `purchase-sustained.json`; khớp
+      summary (xem RESULTS.md §1).
 
 ### 3.3 Phân tích (phần tạo ra giá trị thật, không phải chỉ copy số)
 
-- [ ] **3.9** Trích 3 con số cho CV từ summary: `http_reqs` rate (req/s),
+- [x] **3.9** Trích 3 con số cho CV từ summary: `http_reqs` rate (req/s),
       `http_req_duration` p(95), `http_req_failed` rate.
-- [ ] **3.10** **Lý giải fail rate**: nếu > 0%, lỗi là gì — status 500?
+- [x] **3.10** **Lý giải fail rate**: nếu > 0%, lỗi là gì — status 500?
       timeout? hay script sai (VD CAPTCHA/token)? Lỗi do script thì **phải
       sửa script**, không được tính là lỗi của app.
-- [ ] **3.11** **Lý giải p95**: so với baseline 5 VU (p95 ~15ms đã đo) thì
+      → 0.00% ở lần 10 phút. Lần hỏng duy nhất (browse load #2) chưa rõ
+      nguyên nhân — loại khỏi số liệu, ghi trong RESULTS.md §2.
+- [x] **3.11** **Lý giải p95**: so với baseline 5 VU (p95 ~15ms đã đo) thì
       chậm đi bao nhiêu lần, và vì sao (bão hoà CPU đơn luồng Node.js).
-- [ ] **3.12** **Lý giải throughput**: throughput có tăng tuyến tính theo VU
+      → Baseline thực tế đo được là 29-54ms (§2), không phải ~15ms ở trên.
+      100 VU: ~46-136× và có `docker stats` đỡ lưng. 25 VU: chưa tách được
+      nguyên nhân (CPU container thấp mà p95 vẫn nhảy) — ghi trung thực.
+- [x] **3.12** **Lý giải throughput**: throughput có tăng tuyến tính theo VU
       hay bão hoà/tụt? Nếu tụt → đó là dấu hiệu quan trọng
       ([LEARNING.md Case 2](LEARNING.md#case-2--càng-nhiều-vu-throughput-càng-giảm-không-phải-tăng-chậm-dần-mà-tụt-hẳn)).
-- [ ] **3.13** Viết `RESULTS.md` trong `perf/k6/`: bảng số liệu baseline/
+      → Bão hoà, không tụt: 25 VU ~20-26 req/s, 100 VU ~38-46 req/s (×4 VU,
+      chỉ ×1.8 throughput).
+- [x] **3.13** Viết `RESULTS.md` trong `perf/k6/`: bảng số liệu baseline/
       load/stress cho từng scenario + đoạn giải thích ngắn cho mỗi mốc. Đây
       vừa là mốc so sánh về sau, vừa là tài liệu để trả lời khi bị hỏi về con
       số trong CV.
+      → [RESULTS.md](RESULTS.md). Stress chỉ có browse-products.
 - [ ] **3.14** Cập nhật lại threshold trong các script theo số đo thật (đừng
       để threshold đặt tay từ trước lệch hẳn thực tế), giữ margin hợp lý —
       không đặt sát baseline.
+      → **Chưa làm, cố ý.** Threshold 500ms vượt ở 4/10 lần load và lần 10
+      phút, nhưng p95 dao động 6-7× giữa các lần giống hệt nhau trên máy nhiễu
+      → chỉnh ngưỡng theo máy này là chỉnh theo nhiễu. Chốt ngưỡng sau khi có
+      baseline runner CI (4.6) hoặc đo lại trên máy sạch.
 
 Tiêu chí xong §3: `RESULTS.md` có đủ 3 số cho dòng CV, lấy từ 1 lần chạy 10
 phút cụ thể (ghi rõ ngày, mốc VU, scenario nào), và mỗi số có 1-2 câu giải
 thích nguyên nhân.
+
+**Trạng thái:** số liệu + RESULTS.md đã đủ. Còn lại: viết lại dòng 4 trong
+CV bằng số thật (§0 vẫn là bản mock), và 3.14.
 
 ---
 
