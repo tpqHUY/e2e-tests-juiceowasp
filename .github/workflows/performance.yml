@@ -1,6 +1,6 @@
 name: performance
 
-# k6 performance smoke against a fresh Juice Shop container. Gate = k6 thresholds:
+# k6 performance tests against a fresh Juice Shop container. Gate = k6 thresholds:
 # k6 exits non-zero when any threshold is violated, so this job goes red on a
 # latency / failure-rate regression (no `|| true` anywhere on purpose).
 #
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      TIER: ${{ inputs.tier || 'baseline' }}
+      TIER: ${{ inputs.tier || 'load' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
